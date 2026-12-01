@@ -1,0 +1,193 @@
+package frc.robot.util;
+
+import static org.wpilib.units.Units.Meters;
+import static org.wpilib.units.Units.Radians;
+import static org.wpilib.units.Units.Rotations;
+
+import org.littletonrobotics.junction.AutoLog;
+import org.littletonrobotics.junction.Logger;
+
+import org.wpilib.epilogue.Logged;
+import org.wpilib.math.util.MathUtil;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchType;
+import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.driverstation.Alliance;
+import frc.robot.Constants.FIELD_CONSTANTS;
+import frc.robot.Constants.OPERATOR_CONSTANTS;
+import frc.robot.Constants.SHOOTER_CONSTANTS;
+import frc.robot.Constants.TURRET_CONSTANTS;
+import frc.robot.subsystems.drive.Drive;
+
+public final class GeneralUtils {
+
+    /**
+     * Record holding all computed aiming and shooting parameters.
+     */
+    public record AimParameters(
+            Rotation2d fieldRelativeAngle,
+            Rotation2d robotRelativeAngle,
+            double effectiveDistanceMeters,
+            double shooterSpeedRPS,
+            double timeOfFlightSeconds,
+            Translation2d virtualTarget) {
+    }
+
+    private GeneralUtils() {
+    }
+
+    /**
+     * Determines the active field target (Hub or back-field storage) based on robot
+     * zone.
+     */
+    public static Pose2d findTarget(Pose2d drivePose) {
+        // Pose2d drivePose = Drive.getInstance().getPose();
+        boolean isRed = MatchState.getAlliance().isPresent()
+                && MatchState.getAlliance().get() == Alliance.RED;
+
+        if (isRed) {
+            if (drivePose.getX() > FIELD_CONSTANTS.CENTER_OF_HUB.getX()) {
+                return FIELD_CONSTANTS.CENTER_OF_HUB;
+            } else if (drivePose.getY() < FIELD_CONSTANTS.CENTER_OF_HUB.getY()) {
+                return FIELD_CONSTANTS.TOP_FULE_STORAGE;
+            } else {
+                return FIELD_CONSTANTS.BOTTOM_FULE_STORAGE;
+            }
+        } else {
+            if (drivePose.getX() < FIELD_CONSTANTS.CENTER_OF_HUB.getX()) {
+                return FIELD_CONSTANTS.CENTER_OF_HUB;
+            } else if (drivePose.getY() > FIELD_CONSTANTS.CENTER_OF_HUB.getY()) {
+                return FIELD_CONSTANTS.TOP_FULE_STORAGE;
+            } else {
+                return FIELD_CONSTANTS.BOTTOM_FULE_STORAGE;
+            }
+        }
+    }
+
+    /**
+     * Calculates the field-relative 2D position of the turret center, accounting
+     * for
+     * robot rotation and rigid-body mounting offset.
+     */
+    public static Translation2d getTurretPosition(Pose2d robotPose) {
+        return robotPose.getTranslation().plus(
+                TURRET_CONSTANTS.TURRET_OFFSET_FROM_ROBOT_CENTER.rotateBy(robotPose.getRotation()));
+    }
+
+    /**
+     * Returns field-relative chassis speeds.
+     */
+    public static ChassisVelocities getFieldRelitiveSpeeds(ChassisVelocities chassisSpeeds, Rotation2d rotation) {
+        return ChassisVelocities.fromRobotRelativeSpeeds(
+                chassisSpeeds,
+                rotation);
+    }
+
+    /**
+     * Shooter speed regression equation from distance (in meters).
+     */
+    public static double shooterSpeedFromDistance(double distance) {
+        Logger.recordOutput("Turret/Aim/DistanceForShooter", distance);
+        return (5.98 * distance) + 29.8;
+    }
+
+    /**
+     * Flight time calculation based on shooter exit velocity, hood angle, and loop
+     * delay.
+     */
+    public static double timeFromDistance(double distance) {
+        double speed = shooterSpeedFromDistance(distance);
+        double exitVelocity = (SHOOTER_CONSTANTS.SHOOTER_WHEELE_CIRCUMFERENCE.in(Meters) * speed) / 2.0;
+        double xVelocity = Math.sin(SHOOTER_CONSTANTS.SHOOTER_HOOD_ANGLE.in(Radians)) * exitVelocity;
+        if (xVelocity <= 1e-4) {
+            return 0.05;
+        }
+        return (distance / xVelocity);// + OPERATOR_CONSTANTS.LOOP_TIME
+    }
+
+    /**
+     * Calculates shooting on the move parameters for the current robot state and
+     * active target.
+     */
+    public static AimParameters calculateAim() {
+        Drive drive = Drive.getInstance();
+        return calculateAim(drive.getPose(),
+                getFieldRelitiveSpeeds(drive.getChassisVelocities(), drive.getRotation()),
+                findTarget(drive.getPose()));
+    }
+
+    /**
+     * Core physics solver for shooting-on-the-move (SOTM) lead compensation.
+     * Computes the virtual target offset to cancel robot momentum, required turret
+     * angle,
+     * and distance-adjusted flywheel speed.
+     */
+    public static AimParameters calculateAim(Pose2d robotPose, ChassisVelocities fieldVelocity, Pose2d targetPose) {
+        Translation2d targetTranslation = targetPose.getTranslation();
+        Translation2d turretPos = getTurretPosition(robotPose);
+
+        // 1. Initial distance & time of flight estimate
+        double directDistance = turretPos.getDistance(targetTranslation);
+        double timeOfFlight = timeFromDistance(directDistance);
+
+        // 2. Iterative convergence to find the virtual target:
+        // P_virtual = P_target - (v_robot_field * t_flight)
+        Translation2d virtualTarget = targetTranslation;
+        double effectiveDistance = directDistance;
+        for (int i = 0; i < 3; i++) { // TODO: why 3 iterations?
+            Translation2d robotVelocityDisplacement = new Translation2d(
+                    fieldVelocity.vx * timeOfFlight,
+                    fieldVelocity.vy * timeOfFlight);
+            virtualTarget = targetTranslation.minus(robotVelocityDisplacement);
+            effectiveDistance = turretPos.getDistance(virtualTarget);
+            timeOfFlight = timeFromDistance(effectiveDistance);
+        }
+
+        // 3. Field-relative angle pointing from turret to virtual target
+        Translation2d turretToVirtualTarget = virtualTarget.minus(turretPos);
+        Rotation2d fieldAimAngle = new Rotation2d(turretToVirtualTarget.getY(), turretToVirtualTarget.getX());
+
+        // 4. Robot-relative angle: field aiming angle minus robot heading
+        Rotation2d robotRelativeAngle = new Rotation2d(Rotations.of(fieldAimAngle.getRotations() +- robotPose.getRotation().getRotations()));
+
+        double shooterSpeed = shooterSpeedFromDistance(effectiveDistance);
+
+        AimParameters aim = new AimParameters(
+                robotRelativeAngle,
+                fieldAimAngle,
+                effectiveDistance,
+                shooterSpeed,
+                timeOfFlight,
+                virtualTarget);
+        // 6. Telemetry logging for AdvantageKit / Glass
+        Logger.recordOutput("Turret/aim", aim);
+
+        return aim;
+    }
+
+    /**
+     * Returns the required robot-relative turret angle to hit the target.
+     */
+    public static Rotation2d getAngleToTarget() {
+        return calculateAim().robotRelativeAngle();
+    }
+
+    public static double shooterSpeedFromTarget() {
+        return calculateAim().shooterSpeedRPS();
+    }
+
+    public static double distanceFromTarget() {
+        return calculateAim().effectiveDistanceMeters();
+    }
+
+    public static double distanceFromTarget(Pose2d targetPose) {
+        Translation2d turretPos = getTurretPosition(Drive.getInstance().getPose());
+        return turretPos.getDistance(targetPose.getTranslation());
+    }
+}
