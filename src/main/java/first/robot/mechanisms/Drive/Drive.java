@@ -3,8 +3,13 @@ package first.robot.mechanisms.Drive;
 import static org.wpilib.units.Units.*;
 
 import com.ctre.phoenix6.CANBus;
+
+import bline.commands.FollowPath;
+
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
+
 import org.littletonrobotics.junction.AutoLogOutput;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command3.Command;
@@ -13,7 +18,9 @@ import org.wpilib.command3.Mechanism;
 import org.wpilib.driverstation.DriverStation;
 import org.wpilib.driverstation.MatchState;
 import org.wpilib.driverstation.internal.DriverStationBackend;
+import org.wpilib.hardware.hal.HAL;
 import org.wpilib.driverstation.Alliance;
+import org.wpilib.math.controller.PIDController;
 import org.wpilib.math.estimator.SwerveDrivePoseEstimator;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
@@ -34,6 +41,8 @@ import first.robot.Constants.Mode;
 import first.robot.mechanisms.Drive.TunerConstants;
 
 public class Drive implements Mechanism {
+  
+  private static Drive instance = null;
   static final double ODOMETRY_FREQUENCY = TunerConstants.DrivetrainConstants.Network.isNetworkFD() ? 250.0 : 100.0;
   public static final double DRIVE_BASE_RADIUS = Math.max(
       Math.max(
@@ -61,7 +70,37 @@ public class Drive implements Mechanism {
   private final SwerveDrivePoseEstimator poseEstimator = new SwerveDrivePoseEstimator(kinematics, rawGyroRotation,
       lastModulePositions, Pose2d.ZERO);
 
-  public Drive(
+      // MARK:- getInstance
+  public static Drive getInstance() {
+    if (instance == null) {
+      switch (Constants.currentMode) {
+        case REAL:
+          instance = new Drive(
+              new GyroIOPigeon2(),
+              new ModuleIOTalonFX(TunerConstants.FrontLeft),
+              new ModuleIOTalonFX(TunerConstants.FrontRight),
+              new ModuleIOTalonFX(TunerConstants.BackLeft),
+              new ModuleIOTalonFX(TunerConstants.BackRight));
+          break;
+        default:// Replayed robot, disable IO implementations
+          instance = new Drive(
+              new GyroIO() {
+              },
+              new ModuleIO() {
+              },
+              new ModuleIO() {
+              },
+              new ModuleIO() {
+              },
+              new ModuleIO() {
+              });
+          break;
+      }
+    }
+    return instance;
+  }
+
+  private Drive(
       GyroIO gyroIO,
       ModuleIO flModuleIO,
       ModuleIO frModuleIO,
@@ -73,9 +112,78 @@ public class Drive implements Mechanism {
     modules[2] = new Module(blModuleIO, 2, TunerConstants.BackLeft);
     modules[3] = new Module(brModuleIO, 3, TunerConstants.BackRight);
 
+    // // Usage reporting for swerve template
+    // HAL.report(tResourceType.kResourceType_RobotDrive, tInstances.kRobotDriveSwerve_AdvantageKit);
+
     // Start odometry thread
     PhoenixOdometryThread.getInstance().start();
+
+    // // Configure AutoBuilder for PathPlanner
+    // AutoBuilder.configure(
+    // this::getPose,
+    // this::resetOdometry,
+    // this::getChassisSpeeds,
+    // this::runVelocity,
+    // new PPHolonomicDriveController(
+    // new PIDConstants(5.0, 0.0, 0.0), new PIDConstants(5.0, 0.0, 0.0)),
+    // PP_CONFIG,
+    // () -> DriverStation.getAlliance().orElse(Alliance.Blue) == Alliance.Red,
+    // this);
+    // Pathfinding.setPathfinder(new LocalADStarAK());
+    // PathPlannerLogging.setLogActivePathCallback(
+    // (activePath) -> {
+    // Logger.recordOutput("Odometry/Trajectory", activePath.toArray(new
+    // Pose2d[0]));
+    // });
+    // PathPlannerLogging.setLogTargetPoseCallback(
+    // (targetPose) -> {
+    // Logger.recordOutput("Odometry/TrajectorySetpoint", targetPose);
+    // });
+
+    buildBline();
+
+    // Configure SysId
+    sysId = new SysIdRoutine(
+        new SysIdRoutine.Config(
+            null, null, null, (state) -> Logger.recordOutput("Drive/SysIdState", state.toString())),
+        new SysIdRoutine.Mechanism((voltage) -> runCharacterization(voltage.in(Volts)), null, this));
   }
+
+  // MARK:- BLine
+
+  private void buildBline() {
+    // configure BLine
+    // BLine:
+    // 1. Set global constraints (once, at robot init)
+    // Path.DefaultGlobalConstraints = new
+    // Path.DefaultGlobalConstraints(kNumConfigAttempts, kNumConfigAttempts,
+    // kNumConfigAttempts, m_lastSimTime, kSimLoopPeriod, m_drivetrainId,
+    // kNumConfigAttempts);
+
+    // 2. Create a FollowPath builder
+    // importent!:
+    // https://www.chiefdelphi.com/t/introducing-bline-a-new-rapid-polyline-autonomous-path-planning-suite/509778/89
+    // how to mirrior
+    pathBuilder = new FollowPath.Builder(
+        this,
+        this::getPose,
+        this::getChassisSpeeds,
+        (speeds) -> this.runVelocity(speeds),
+        new PIDController(BLine_Constants.tkP, BLine_Constants.tkI, BLine_Constants.tkD),
+        new PIDController(BLine_Constants.rkP, BLine_Constants.rkI, BLine_Constants.rkD),
+        new PIDController(BLine_Constants.CTkP, BLine_Constants.CTkI, BLine_Constants.CTkD))
+        .withDefaultShouldFlip();
+
+    FollowPath.setPoseLoggingConsumer(pair -> {
+      Logger.recordOutput(pair.getFirst(), pair.getSecond());
+    });
+
+    FollowPath.setTranslationListLoggingConsumer(pair -> {
+      Logger.recordOutput(pair.getFirst(), pair.getSecond());
+    });
+  }
+
+
 
   /**
    * Call this every cycle from Robot.robotPeriodic() before

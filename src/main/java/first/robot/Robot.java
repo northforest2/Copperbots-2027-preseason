@@ -14,9 +14,12 @@ import org.wpilib.command3.Scheduler;
 import org.wpilib.command3.button.CommandGamepad;
 import first.robot.constants.DriverConstants;
 import first.robot.mechanisms.ExampleMechanism;
+import first.robot.mechanisms.Drive.Drive;
 
 public class Robot extends LoggedOpModeRobot {
   final ExampleMechanism exampleMechanism = new ExampleMechanism();
+  private final Drive drive = Drive.getInstance();
+        
   final CommandGamepad exampleController =
       new CommandGamepad(DriverConstants.DRIVER_CONTROLLER_PORT);
 
