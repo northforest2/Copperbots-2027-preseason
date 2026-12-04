@@ -12,12 +12,12 @@ import org.littletonrobotics.junction.wpilog.WPILOGReader;
 import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.command3.button.CommandGamepad;
+import org.wpilib.tunable.Tunable;
+
 import first.robot.constants.DriverConstants;
-import first.robot.mechanisms.ExampleMechanism;
 import first.robot.mechanisms.Drive.Drive;
 
 public class Robot extends LoggedOpModeRobot {
-  final ExampleMechanism exampleMechanism = new ExampleMechanism();
   private final Drive drive = Drive.getInstance();
         
   final CommandGamepad exampleController =
@@ -41,6 +41,11 @@ Logger.start(); // Start logging! No more data receivers, replay sources, or met
 
   @Override
   public void robotPeriodic() {
+    mechanisimPereodics();
     Scheduler.getDefault().run();
+  }
+
+  public void mechanisimPereodics() {
+    drive.periodic();
   }
 }

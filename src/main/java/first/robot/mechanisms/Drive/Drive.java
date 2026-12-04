@@ -2,24 +2,10 @@ package first.robot.mechanisms.Drive;
 
 import static org.wpilib.units.Units.*;
 
-import com.ctre.phoenix6.CANBus;
-
-import bline.commands.FollowPath;
-
-import java.util.concurrent.locks.Lock;
-import java.util.concurrent.locks.ReentrantLock;
-import java.util.function.Consumer;
-
-import org.littletonrobotics.junction.AutoLogOutput;
-import org.littletonrobotics.junction.Logger;
-import org.wpilib.command3.Command;
-import org.wpilib.command3.Coroutine;
-import org.wpilib.command3.Mechanism;
-import org.wpilib.driverstation.DriverStation;
-import org.wpilib.driverstation.MatchState;
-import org.wpilib.driverstation.internal.DriverStationBackend;
-import org.wpilib.hardware.hal.HAL;
-import org.wpilib.driverstation.Alliance;
+import com.pathplanner.lib.config.RobotConfig;
+// import org.wpilib.hal.FRCNetComm.tInstances;
+// import org.wpilib.hal.FRCNetComm.tResourceType;
+// import org.wpilib.hal.HAL;
 import org.wpilib.math.controller.PIDController;
 import org.wpilib.math.estimator.SwerveDrivePoseEstimator;
 import org.wpilib.math.geometry.Pose2d;
@@ -31,19 +17,44 @@ import org.wpilib.math.kinematics.SwerveDriveKinematics;
 import org.wpilib.math.kinematics.SwerveModulePosition;
 import org.wpilib.math.kinematics.SwerveModuleVelocity;
 import org.wpilib.math.linalg.Matrix;
-// import org.wpilib.system.;;;;;;
+import org.wpilib.math.numbers.N1;
+import org.wpilib.math.numbers.N3;
+import org.wpilib.math.system.plant.DCMotor;
 import org.wpilib.util.Alert;
-import org.wpilib.util.AlertException;
+import org.wpilib.util.Alert.Level;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.command3.Command;
+import org.wpilib.command3.Mechanism;
+import org.wpilib.command3.Scheduler;
 
-// import org.wpilib.util.Alert;
 import first.robot.Constants;
+// import first.robot.RobotContainer;
+import first.robot.Constants.FIELD_CONSTANTS;
 import first.robot.Constants.Mode;
 import first.robot.mechanisms.Drive.TunerConstants;
+import bline.commands.FollowPath;
+import bline.path.Path;
+import bline.path.Path.PathConstraints;
+import first.robot.util.AllianceFlipUtil;
+// import first.robot.util.GeneralUtils;
+// import first.robot.util.driveUtils.MathedClimbUtils;
+
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
+
+// import org.ironmaple.simulation.SimulatedArena;
+// import org.ironmaple.simulation.drivesims.COTS;
+// import org.ironmaple.simulation.drivesims.SwerveDriveSimulation;
+// import org.ironmaple.simulation.drivesims.configs.DriveTrainSimulationConfig;
+// import org.ironmaple.simulation.drivesims.configs.SwerveModuleSimulationConfig;
+import org.littletonrobotics.junction.AutoLogOutput;
+import org.littletonrobotics.junction.Logger;
 
 public class Drive implements Mechanism {
-  
   private static Drive instance = null;
-  static final double ODOMETRY_FREQUENCY = TunerConstants.DrivetrainConstants.Network.isNetworkFD() ? 250.0 : 100.0;
+
+  static final double ODOMETRY_FREQUENCY = TunerConstants.kCANBus.isNetworkFD() ? 250.0 : 100.0;
   public static final double DRIVE_BASE_RADIUS = Math.max(
       Math.max(
           Math.hypot(TunerConstants.FrontLeft.LocationX, TunerConstants.FrontLeft.LocationY),
@@ -52,12 +63,44 @@ public class Drive implements Mechanism {
           Math.hypot(TunerConstants.BackLeft.LocationX, TunerConstants.BackLeft.LocationY),
           Math.hypot(TunerConstants.BackRight.LocationX, TunerConstants.BackRight.LocationY)));
 
+  private static final double ROBOT_MASS_KG = Constants.ROBOT_PROPERTIES.getROBOT_CONFIG().massKG;
+  private static final double WHEEL_COF = Constants.ROBOT_PROPERTIES.getROBOT_CONFIG().moduleConfig.wheelCOF;
+  @SuppressWarnings("unused")
+  private static final RobotConfig PP_CONFIG = Constants.ROBOT_PROPERTIES.getROBOT_CONFIG();
+
+  // public static SwerveDriveSimulation driveSimulation = null;
+  // private final Field2d field = new Field2d();
+  // private static DriveTrainSimulationConfig mapleSimConfig = null;
+
+  // public static DriveTrainSimulationConfig getMapleSimConfig() {
+  // if (mapleSimConfig != null) {
+  // return mapleSimConfig;
+  // }
+
+  // return mapleSimConfig = DriveTrainSimulationConfig.Default()
+  // .withRobotMass(Kilograms.of(ROBOT_MASS_KG))
+  // .withCustomModuleTranslations(getModuleTranslations())
+  // .withGyro(COTS.ofPigeon2())
+  // .withSwerveModule(new SwerveModuleSimulationConfig(
+  // DCMotor.getKrakenX60(1),
+  // DCMotor.getFalcon500(1),
+  // TunerConstants.FrontLeft.DriveMotorGearRatio,
+  // TunerConstants.FrontLeft.SteerMotorGearRatio,
+  // Volts.of(TunerConstants.FrontLeft.DriveFrictionVoltage),
+  // Volts.of(TunerConstants.FrontLeft.SteerFrictionVoltage),
+  // Inches.of(2),
+  // KilogramSquareMeters.of(0.05),
+  // WHEEL_COF));
+  // }
+
   static final Lock odometryLock = new ReentrantLock();
   private final GyroIO gyroIO;
   private final GyroIOInputsAutoLogged gyroInputs = new GyroIOInputsAutoLogged();
   private final Module[] modules = new Module[4]; // FL, FR, BL, BR
-  private final Alert gyroDisconnectedAlert = new Alert("Gyro Disconect",
-      "Disconnected gyro, using kinematics as fallback.", Alert.Level.MEDIUM);
+  public FollowPath.Builder pathBuilder;
+  private final Alert gyroDisconnectedAlert = new Alert("gyroDisconnect",
+      "Disconnected gyro, using kinematics as fallback.",
+      Level.MEDIUM);
 
   private final SwerveDriveKinematics kinematics = new SwerveDriveKinematics(getModuleTranslations());
   private Rotation2d rawGyroRotation = Rotation2d.ZERO;
@@ -67,10 +110,11 @@ public class Drive implements Mechanism {
       new SwerveModulePosition(),
       new SwerveModulePosition()
   };
-  private final SwerveDrivePoseEstimator poseEstimator = new SwerveDrivePoseEstimator(kinematics, rawGyroRotation,
-      lastModulePositions, Pose2d.ZERO);
+  private final SwerveDrivePoseEstimator poseEstimator = new SwerveDrivePoseEstimator(
+      kinematics, rawGyroRotation, lastModulePositions, Pose2d.ZERO);
 
-      // MARK:- getInstance
+  private final Consumer<Pose2d> resetSimulationPoseCallBack;
+
   public static Drive getInstance() {
     if (instance == null) {
       switch (Constants.currentMode) {
@@ -80,9 +124,24 @@ public class Drive implements Mechanism {
               new ModuleIOTalonFX(TunerConstants.FrontLeft),
               new ModuleIOTalonFX(TunerConstants.FrontRight),
               new ModuleIOTalonFX(TunerConstants.BackLeft),
-              new ModuleIOTalonFX(TunerConstants.BackRight));
+              new ModuleIOTalonFX(TunerConstants.BackRight),
+              (robotPose) -> {
+              });
           break;
-        default:// Replayed robot, disable IO implementations
+        // case SIM:
+        // driveSimulation = new SwerveDriveSimulation(
+        // Drive.getMapleSimConfig(),
+        // new Pose2d(2, 2, Rotation2d.ZERO));
+        // SimulatedArena.getInstance().addDriveTrainSimulation(driveSimulation);
+        // instance = new Drive(
+        // new GyroIOSim(driveSimulation.getGyroSimulation()),
+        // new ModuleIOSim(driveSimulation.getModules()[0]),
+        // new ModuleIOSim(driveSimulation.getModules()[1]),
+        // new ModuleIOSim(driveSimulation.getModules()[2]),
+        // new ModuleIOSim(driveSimulation.getModules()[3]),
+        // driveSimulation::setSimulationWorldPose);
+        // break;
+        default:
           instance = new Drive(
               new GyroIO() {
               },
@@ -93,6 +152,8 @@ public class Drive implements Mechanism {
               new ModuleIO() {
               },
               new ModuleIO() {
+              },
+              (robotPose) -> {
               });
           break;
       }
@@ -105,112 +166,38 @@ public class Drive implements Mechanism {
       ModuleIO flModuleIO,
       ModuleIO frModuleIO,
       ModuleIO blModuleIO,
-      ModuleIO brModuleIO) {
+      ModuleIO brModuleIO,
+      Consumer<Pose2d> resetSimulationPoseCallBack) {
     this.gyroIO = gyroIO;
+    this.resetSimulationPoseCallBack = resetSimulationPoseCallBack;
     modules[0] = new Module(flModuleIO, 0, TunerConstants.FrontLeft);
     modules[1] = new Module(frModuleIO, 1, TunerConstants.FrontRight);
     modules[2] = new Module(blModuleIO, 2, TunerConstants.BackLeft);
     modules[3] = new Module(brModuleIO, 3, TunerConstants.BackRight);
 
-    // // Usage reporting for swerve template
-    // HAL.report(tResourceType.kResourceType_RobotDrive, tInstances.kRobotDriveSwerve_AdvantageKit);
-
-    // Start odometry thread
     PhoenixOdometryThread.getInstance().start();
+    buildBLine();
 
-    // // Configure AutoBuilder for PathPlanner
-    // AutoBuilder.configure(
-    // this::getPose,
-    // this::resetOdometry,
-    // this::getChassisSpeeds,
-    // this::runVelocity,
-    // new PPHolonomicDriveController(
-    // new PIDConstants(5.0, 0.0, 0.0), new PIDConstants(5.0, 0.0, 0.0)),
-    // PP_CONFIG,
-    // () -> DriverStation.getAlliance().orElse(Alliance.Blue) == Alliance.Red,
-    // this);
-    // Pathfinding.setPathfinder(new LocalADStarAK());
-    // PathPlannerLogging.setLogActivePathCallback(
-    // (activePath) -> {
-    // Logger.recordOutput("Odometry/Trajectory", activePath.toArray(new
-    // Pose2d[0]));
-    // });
-    // PathPlannerLogging.setLogTargetPoseCallback(
-    // (targetPose) -> {
-    // Logger.recordOutput("Odometry/TrajectorySetpoint", targetPose);
-    // });
-
-    buildBline();
-
-    // Configure SysId
-    sysId = new SysIdRoutine(
-        new SysIdRoutine.Config(
-            null, null, null, (state) -> Logger.recordOutput("Drive/SysIdState", state.toString())),
-        new SysIdRoutine.Mechanism((voltage) -> runCharacterization(voltage.in(Volts)), null, this));
+    // Register periodic loop explicitly in Commands v3
+    Scheduler.getDefault().addPeriodic(this::periodic);
   }
 
-  // MARK:- BLine
-
-  private void buildBline() {
-    // configure BLine
-    // BLine:
-    // 1. Set global constraints (once, at robot init)
-    // Path.DefaultGlobalConstraints = new
-    // Path.DefaultGlobalConstraints(kNumConfigAttempts, kNumConfigAttempts,
-    // kNumConfigAttempts, m_lastSimTime, kSimLoopPeriod, m_drivetrainId,
-    // kNumConfigAttempts);
-
-    // 2. Create a FollowPath builder
-    // importent!:
-    // https://www.chiefdelphi.com/t/introducing-bline-a-new-rapid-polyline-autonomous-path-planning-suite/509778/89
-    // how to mirrior
-    pathBuilder = new FollowPath.Builder(
-        this,
-        this::getPose,
-        this::getChassisSpeeds,
-        (speeds) -> this.runVelocity(speeds),
-        new PIDController(BLine_Constants.tkP, BLine_Constants.tkI, BLine_Constants.tkD),
-        new PIDController(BLine_Constants.rkP, BLine_Constants.rkI, BLine_Constants.rkD),
-        new PIDController(BLine_Constants.CTkP, BLine_Constants.CTkI, BLine_Constants.CTkD))
-        .withDefaultShouldFlip();
-
-    FollowPath.setPoseLoggingConsumer(pair -> {
-      Logger.recordOutput(pair.getFirst(), pair.getSecond());
-    });
-
-    FollowPath.setTranslationListLoggingConsumer(pair -> {
-      Logger.recordOutput(pair.getFirst(), pair.getSecond());
-    });
-  }
-
-
-
-  /**
-   * Call this every cycle from Robot.robotPeriodic() before
-   * Scheduler.getDefault().run().
-   */
   public void periodic() {
     odometryLock.lock();
-    try {
-      gyroIO.updateInputs(gyroInputs);
-      Logger.processInputs("Drive/Gyro", gyroInputs);
-      for (var module : modules) {
-        module.periodic();
-      }
-    } finally {
-      odometryLock.unlock();
-    }
+    gyroIO.updateInputs(gyroInputs);
+    Logger.recordOutput("auto flip",
+        AllianceFlipUtil.applyY(getPose().getY()) > AllianceFlipUtil.applyY(FIELD_CONSTANTS.CENTER_OF_HUB.getY()));
+    odometryLock.unlock();
 
-    // Stop moving when disabled
-    if (DriverStationBackend.isDisabled()) {
+    if (RobotState.isDisabled()) {
       for (var module : modules) {
         module.stop();
       }
-      Logger.recordOutput("SwerveStates/Setpoints", new SwerveModuleVelocity[] {});
-      Logger.recordOutput("SwerveStates/SetpointsOptimized", new SwerveModuleVelocity[] {});
+      Logger.recordOutput("SwerveStates/SetPoints", new SwerveModuleVelocity[] {});
+      Logger.recordOutput("SwerveStates/SetPointsOptimized", new SwerveModuleVelocity[] {});
     }
 
-    // Update odometry
+    // what is this?
     double[] sampleTimestamps = modules[0].getOdometryTimestamps();
     int sampleCount = sampleTimestamps.length;
     for (int i = 0; i < sampleCount; i++) {
@@ -219,8 +206,7 @@ public class Drive implements Mechanism {
       for (int moduleIndex = 0; moduleIndex < 4; moduleIndex++) {
         modulePositions[moduleIndex] = modules[moduleIndex].getOdometryPositions()[i];
         moduleDeltas[moduleIndex] = new SwerveModulePosition(
-            modulePositions[moduleIndex].distance
-                - lastModulePositions[moduleIndex].distance,
+            modulePositions[moduleIndex].distance - lastModulePositions[moduleIndex].distance,
             modulePositions[moduleIndex].angle);
         lastModulePositions[moduleIndex] = modulePositions[moduleIndex];
       }
@@ -238,20 +224,130 @@ public class Drive implements Mechanism {
     gyroDisconnectedAlert.set(!gyroInputs.connected && Constants.currentMode != Mode.SIM);
   }
 
+  // MARK:- BLine & V3 Command Factories
+
+  private void buildBLine() {
+    pathBuilder = new FollowPath.Builder(
+        this,
+        this::getPose,
+        this::getChassisSpeeds,
+        this::runVelocity,
+        new PIDController(BLine_Constants.tkP, BLine_Constants.tkI, BLine_Constants.tkD),
+        new PIDController(BLine_Constants.rkP, BLine_Constants.rkI, BLine_Constants.rkD),
+        new PIDController(BLine_Constants.CTkP, BLine_Constants.CTkI, BLine_Constants.CTkD))
+        .withDefaultShouldFlip();
+
+    FollowPath.setPoseLoggingConsumer(pair -> Logger.recordOutput(pair.getFirst(), pair.getSecond()));
+    FollowPath.setTranslationListLoggingConsumer(pair -> Logger.recordOutput(pair.getFirst(), pair.getSecond()));
+  }
+
+  public Command commandFromPath(Path path) {
+    return pathBuilder.build(path);
+  }
+
+  public Path changeConstrains(Path path, PathConstraints constraints) {
+    path.setPathConstraints(constraints);
+    return path;
+  }
+
+  /**
+   * V3 replacement for DeferredCommand: builds the path lazily when scheduled and
+   * awaits it.
+   */
+  public Command deferredCommandToPose(Pose2d pose) {
+    return run(coroutine -> {
+      coroutine.await(commandFromPath(pathFromPose(pose)));
+    }).named("Drive.DeferredToPose");
+  }
+
+  public Path pathFromString(String name) {
+    return new Path(name);
+  }
+
+  public Path pathFromPose(Pose2d pose) {
+    return new Path(new Path.Waypoint(pose));
+  }
+
+  // public Command autoPathFromString(String name) {
+  // Logger.recordOutput("Autos/flip logic",
+  // AllianceFlipUtil.applyY(getPose().getY()) >
+  // AllianceFlipUtil.applyY(FIELD_CONSTANTS.CENTER_OF_HUB.getY()));
+  // Logger.recordOutput("Autos/roboty",
+  // AllianceFlipUtil.applyY(getPose().getY()));
+  // Logger.recordOutput("Autos/huby",
+  // AllianceFlipUtil.applyY(FIELD_CONSTANTS.CENTER_OF_HUB.getY()));
+  // return pathFromStringFlippable(name,
+  // Boolean.TRUE.equals(RobotContainer.autoFlipper.getSelected()));
+  // }
+
+  public Command pathFromStringFlippable(String name, boolean mirror) {
+    Path path = new Path(name);
+    if (mirror) {
+      path.mirror();
+    }
+    return pathBuilder.build(path);
+  }
+
+  // public Path autoMirrorPath(Path path) {
+  // if (Boolean.TRUE.equals(RobotContainer.autoFlipper.getSelected())) {
+  // path.mirror();
+  // }
+  // return path;
+  // }
+
+  public Command pathFlippable(Path path, boolean mirror) {
+    if (mirror) {
+      path.mirror();
+    }
+    return pathBuilder.build(path);
+  }
+
+  public Path setHighTolerance(Pose2d pose) {
+    Path path = new Path(new Path.Waypoint(pose));
+    path.setPathConstraints(
+        new PathConstraints()
+            .setEndRotationToleranceDeg(BLine_Constants.highTolerenceRot)
+            .setEndTranslationToleranceMeters(BLine_Constants.highTolerenceTranlation));
+    return path;
+  }
+
+  public Path pathFromPoseWithConstraints(Pose2d target, PathConstraints constraints) {
+    Path path = new Path(new Path.Waypoint(target));
+    path.setPathConstraints(constraints);
+    return path;
+  }
+
+  /** V3 one-shot command (no coroutine.yield() -> runs once and finishes). */
+  public Command resetHerding() {
+    return run(coroutine -> resetOdometry(new Pose2d(getPose().getTranslation(), Rotation2d.ZERO)))
+        .named("Drive.ResetHerding");
+  }
+
+  /**
+   * V3 replacement for runEnd: runs velocity repeatedly until
+   * canceled/interrupted, then stops.
+   */
+  public Command cRunVelocity(ChassisVelocities speeds) {
+    return runRepeatedly(() -> runVelocity(speeds))
+        .whenCanceled(this::stop)
+        .named("Drive.RunVelocity");
+  }
+
+  // MARK:- Drive Control
+
   public void runVelocity(ChassisVelocities speeds) {
-    ChassisVelocities discreteSpeeds = speeds.discretize(0.02);
-    SwerveModuleVelocity[] setpointStates = SwerveDriveKinematics.desaturateWheelVelocities(
-        kinematics.toSwerveModuleVelocities(discreteSpeeds), TunerConstants.kSpeedAt12Volts);
+    ChassisVelocities discreteSpeeds = ChassisVelocities.discretize(speeds, 0.02);
+    SwerveModuleVelocity[] setpointStates = kinematics.toSwerveModuleStates(discreteSpeeds);
+    SwerveDriveKinematics.desaturateWheelSpeeds(setpointStates, TunerConstants.kSpeedAt12Volts);
 
-
-    Logger.recordOutput("SwerveStates/Setpoints", setpointStates);
-    Logger.recordOutput("SwerveChassisSpeeds/Setpoints", discreteSpeeds);
+    Logger.recordOutput("SwerveStates/SetPoints", setpointStates);
+    Logger.recordOutput("SwerveChassisSpeeds/SetPoints", discreteSpeeds);
 
     for (int i = 0; i < 4; i++) {
       modules[i].runSetpoint(setpointStates[i]);
     }
 
-    Logger.recordOutput("SwerveStates/SetpointsOptimized", setpointStates);
+    Logger.recordOutput("SwerveStates/SetPointsOptimized", setpointStates);
   }
 
   public void runCharacterization(double output) {
@@ -267,33 +363,58 @@ public class Drive implements Mechanism {
   public void stopWithX() {
     Rotation2d[] headings = new Rotation2d[4];
     for (int i = 0; i < 4; i++) {
-      headings[i] = getModuleTranslations()[i].getAngle().get(); // TODO this was angry, because the getangle was
-                                                                 // optinal
+      headings[i] = getModuleTranslations()[i].getAngle().get();
     }
     kinematics.resetHeadings(headings);
     stop();
   }
 
-  /** Commands v3 factory: locks wheels in an X formation once and exits. */
-  public Command stopWithXCommand() {
-    return this.run(coroutine -> {
-      stopWithX();
-      coroutine.yield();
-    }).named("Drive.StopWithX");
+  /** V3 Quasistatic characterization (replaces V2 SysIdRoutine). */
+  public Command sysIdQuasistatic(double rampRateVoltsPerSec, boolean forward) {
+    return run(coroutine -> {
+      double sign = forward ? 1.0 : -1.0;
+      double elapsed = 0.0;
+      try {
+        while (elapsed < 1.0) {
+          runCharacterization(0.0);
+          Logger.recordOutput("Drive/SysIdState", forward ? "quasistatic-forward" : "quasistatic-reverse");
+          elapsed += 0.02;
+          coroutine.yield();
+        }
+        double testTime = 0.0;
+        while (true) {
+          runCharacterization(sign * rampRateVoltsPerSec * testTime);
+          testTime += 0.02;
+          coroutine.yield();
+        }
+      } finally {
+        runCharacterization(0.0);
+        Logger.recordOutput("Drive/SysIdState", "none");
+      }
+    }).named(forward ? "Drive.SysIdQuasistaticForward" : "Drive.SysIdQuasistaticReverse");
   }
 
-  /**
-   * Commands v3 factory: zeros the field-centric heading without requiring Drive.
-   */
-  public Command zeroGyroCommand() {
-    return Command.noRequirements(
-        coroutine -> setPose(
-            new Pose2d(
-                getPose().getTranslation(),
-                MatchState.getAlliance().orElse(Alliance.BLUE) == Alliance.RED
-                    ? Rotation2d.PI
-                    : Rotation2d.ZERO)))
-        .named("Drive.ZeroGyro");
+  /** V3 Dynamic characterization (replaces V2 SysIdRoutine). */
+  public Command sysIdDynamic(double stepVolts, boolean forward) {
+    return run(coroutine -> {
+      double sign = forward ? 1.0 : -1.0;
+      double elapsed = 0.0;
+      try {
+        while (elapsed < 1.0) {
+          runCharacterization(0.0);
+          Logger.recordOutput("Drive/SysIdState", forward ? "dynamic-forward" : "dynamic-reverse");
+          elapsed += 0.02;
+          coroutine.yield();
+        }
+        while (true) {
+          runCharacterization(sign * stepVolts);
+          coroutine.yield();
+        }
+      } finally {
+        runCharacterization(0.0);
+        Logger.recordOutput("Drive/SysIdState", "none");
+      }
+    }).named(forward ? "Drive.SysIdDynamicForward" : "Drive.SysIdDynamicReverse");
   }
 
   @AutoLogOutput(key = "SwerveStates/Measured")
@@ -343,14 +464,19 @@ public class Drive implements Mechanism {
     return getPose().getRotation();
   }
 
-  public void setPose(Pose2d pose) {
+  public void resetOdometry(Pose2d pose) {
     poseEstimator.resetPosition(rawGyroRotation, getModulePositions(), pose);
+  }
+
+  public Command commandResetOdometry(Pose2d pose) {
+    return run(coroutine -> poseEstimator.resetPosition(rawGyroRotation, getModulePositions(), pose))
+        .named("Drive.ResetOdometry");
   }
 
   public void addVisionMeasurement(
       Pose2d visionRobotPoseMeters,
       double timestampSeconds,
-      Matrix<org.wpilib.math.numbers.N3, org.wpilib.math.numbers.N1> visionMeasurementStdDevs) {
+      Matrix<N3, N1> visionMeasurementStdDevs) {
     poseEstimator.addVisionMeasurement(
         visionRobotPoseMeters, timestampSeconds, visionMeasurementStdDevs);
   }
