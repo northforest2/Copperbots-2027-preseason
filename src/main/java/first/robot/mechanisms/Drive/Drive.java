@@ -19,7 +19,7 @@ import org.wpilib.math.kinematics.SwerveModuleVelocity;
 import org.wpilib.math.linalg.Matrix;
 import org.wpilib.math.numbers.N1;
 import org.wpilib.math.numbers.N3;
-import org.wpilib.math.system.plant.DCMotor;
+// import org.wpilib.math.system.plant.DCMotor;
 import org.wpilib.util.Alert;
 import org.wpilib.util.Alert.Level;
 import org.wpilib.driverstation.RobotState;
@@ -33,6 +33,7 @@ import first.robot.Constants.FIELD_CONSTANTS;
 import first.robot.Constants.Mode;
 import first.robot.mechanisms.Drive.TunerConstants;
 import bline.commands.FollowPath;
+import bline.following.DriveType;
 import bline.path.Path;
 import bline.path.Path.PathConstraints;
 import first.robot.util.AllianceFlipUtil;
@@ -63,10 +64,13 @@ public class Drive implements Mechanism {
           Math.hypot(TunerConstants.BackLeft.LocationX, TunerConstants.BackLeft.LocationY),
           Math.hypot(TunerConstants.BackRight.LocationX, TunerConstants.BackRight.LocationY)));
 
-  private static final double ROBOT_MASS_KG = Constants.ROBOT_PROPERTIES.getROBOT_CONFIG().massKG;
-  private static final double WHEEL_COF = Constants.ROBOT_PROPERTIES.getROBOT_CONFIG().moduleConfig.wheelCOF;
-  @SuppressWarnings("unused")
-  private static final RobotConfig PP_CONFIG = Constants.ROBOT_PROPERTIES.getROBOT_CONFIG();
+  // private static final double ROBOT_MASS_KG =
+  // Constants.ROBOT_PROPERTIES.getROBOT_CONFIG().massKG;
+  // private static final double WHEEL_COF =
+  // Constants.ROBOT_PROPERTIES.getROBOT_CONFIG().moduleConfig.wheelCOF;
+  // @SuppressWarnings("unused")
+  // private static final RobotConfig PP_CONFIG =
+  // Constants.ROBOT_PROPERTIES.getROBOT_CONFIG();
 
   // public static SwerveDriveSimulation driveSimulation = null;
   // private final Field2d field = new Field2d();
@@ -113,7 +117,10 @@ public class Drive implements Mechanism {
   private final SwerveDrivePoseEstimator poseEstimator = new SwerveDrivePoseEstimator(
       kinematics, rawGyroRotation, lastModulePositions, Pose2d.ZERO);
 
-  private final Consumer<Pose2d> resetSimulationPoseCallBack;
+  private Consumer<Pose2d> resetSimulationPoseCallBack = new Consumer<Pose2d>() {
+    public void accept(Pose2d t) {
+    };
+  };
 
   public static Drive getInstance() {
     if (instance == null) {
@@ -186,7 +193,12 @@ public class Drive implements Mechanism {
     odometryLock.lock();
     gyroIO.updateInputs(gyroInputs);
     Logger.recordOutput("auto flip",
-        AllianceFlipUtil.applyY(getPose().getY()) > AllianceFlipUtil.applyY(FIELD_CONSTANTS.CENTER_OF_HUB.getY()));
+        AllianceFlipUtil.applyY(getPose().getY()) > AllianceFlipUtil.applyY(FIELD_CONSTANTS.CENTER_OF_HUB.getY())); // TODO
+                                                                                                                    // what
+                                                                                                                    // for
+                                                                                                                    // and
+                                                                                                                    // why
+                                                                                                                    // continues/periodicly?
     odometryLock.unlock();
 
     if (RobotState.isDisabled()) {
@@ -198,6 +210,7 @@ public class Drive implements Mechanism {
     }
 
     // what is this?
+    // logging of optimization
     double[] sampleTimestamps = modules[0].getOdometryTimestamps();
     int sampleCount = sampleTimestamps.length;
     for (int i = 0; i < sampleCount; i++) {
@@ -227,15 +240,29 @@ public class Drive implements Mechanism {
   // MARK:- BLine & V3 Command Factories
 
   private void buildBLine() {
-    pathBuilder = new FollowPath.Builder(
-        this,
-        this::getPose,
-        this::getChassisSpeeds,
-        this::runVelocity,
-        new PIDController(BLine_Constants.tkP, BLine_Constants.tkI, BLine_Constants.tkD),
-        new PIDController(BLine_Constants.rkP, BLine_Constants.rkI, BLine_Constants.rkD),
-        new PIDController(BLine_Constants.CTkP, BLine_Constants.CTkI, BLine_Constants.CTkD))
-        .withDefaultShouldFlip();
+    try {
+      // Put the method or code causing the requireNonNull error here
+      pathBuilder = new FollowPath.Builder(DriveType.SWERVE, instance, this::getPose, this::resetOdometry,
+          this::getChassisSpeeds,
+          this::runVelocity,
+          new PIDController(BLine_Constants.tkP, BLine_Constants.tkI, BLine_Constants.tkD),
+          new PIDController(BLine_Constants.rkP, BLine_Constants.rkI, BLine_Constants.rkD),
+          new PIDController(BLine_Constants.CTkP, BLine_Constants.CTkI, BLine_Constants.CTkD)).withDefaultShouldFlip();
+    } catch (NullPointerException e) {
+      // Program ignores the error and keeps running
+      System.out.println("Skipping for now: object not ready yet.");
+    }
+    // this,
+    // this::getPose,
+    // this::getChassisSpeeds,
+    // this::runVelocity,
+    // new PIDController(BLine_Constants.tkP, BLine_Constants.tkI,
+    // BLine_Constants.tkD),
+    // new PIDController(BLine_Constants.rkP, BLine_Constants.rkI,
+    // BLine_Constants.rkD),
+    // new PIDController(BLine_Constants.CTkP, BLine_Constants.CTkI,
+    // BLine_Constants.CTkD))
+    // .withDefaultShouldFlip();
 
     FollowPath.setPoseLoggingConsumer(pair -> Logger.recordOutput(pair.getFirst(), pair.getSecond()));
     FollowPath.setTranslationListLoggingConsumer(pair -> Logger.recordOutput(pair.getFirst(), pair.getSecond()));
@@ -272,9 +299,9 @@ public class Drive implements Mechanism {
   // Logger.recordOutput("Autos/flip logic",
   // AllianceFlipUtil.applyY(getPose().getY()) >
   // AllianceFlipUtil.applyY(FIELD_CONSTANTS.CENTER_OF_HUB.getY()));
-  // Logger.recordOutput("Autos/roboty",
+  // Logger.recordOutput("Autos/robot Y",
   // AllianceFlipUtil.applyY(getPose().getY()));
-  // Logger.recordOutput("Autos/huby",
+  // Logger.recordOutput("Autos/hub Y",
   // AllianceFlipUtil.applyY(FIELD_CONSTANTS.CENTER_OF_HUB.getY()));
   // return pathFromStringFlippable(name,
   // Boolean.TRUE.equals(RobotContainer.autoFlipper.getSelected()));
@@ -282,10 +309,8 @@ public class Drive implements Mechanism {
 
   public Command pathFromStringFlippable(String name, boolean mirror) {
     Path path = new Path(name);
-    if (mirror) {
-      path.mirror();
-    }
-    return pathBuilder.build(path);
+    path.setMirrored(mirror);
+    return commandFromPath(path);
   }
 
   // public Path autoMirrorPath(Path path) {
@@ -296,10 +321,8 @@ public class Drive implements Mechanism {
   // }
 
   public Command pathFlippable(Path path, boolean mirror) {
-    if (mirror) {
-      path.mirror();
-    }
-    return pathBuilder.build(path);
+    path.setMirrored(mirror);
+    return commandFromPath(path);
   }
 
   public Path setHighTolerance(Pose2d pose) {
@@ -327,18 +350,18 @@ public class Drive implements Mechanism {
    * V3 replacement for runEnd: runs velocity repeatedly until
    * canceled/interrupted, then stops.
    */
-  public Command cRunVelocity(ChassisVelocities speeds) {
-    return runRepeatedly(() -> runVelocity(speeds))
-        .whenCanceled(this::stop)
-        .named("Drive.RunVelocity");
-  }
+  // public Command cRunVelocity(ChassisVelocities speeds) {
+  // return runRepeatedly(() -> runVelocity(speeds))
+  // .whenCanceled(this::stop)
+  // .named("Drive.RunVelocity");
+  // }
 
   // MARK:- Drive Control
 
   public void runVelocity(ChassisVelocities speeds) {
-    ChassisVelocities discreteSpeeds = ChassisVelocities.discretize(speeds, 0.02);
-    SwerveModuleVelocity[] setpointStates = kinematics.toSwerveModuleStates(discreteSpeeds);
-    SwerveDriveKinematics.desaturateWheelSpeeds(setpointStates, TunerConstants.kSpeedAt12Volts);
+    ChassisVelocities discreteSpeeds = speeds.discretize(0.02);
+    SwerveModuleVelocity[] setpointStates = SwerveDriveKinematics.desaturateWheelVelocities(
+        kinematics.toSwerveModuleVelocities(discreteSpeeds), TunerConstants.kSpeedAt12Volts);
 
     Logger.recordOutput("SwerveStates/SetPoints", setpointStates);
     Logger.recordOutput("SwerveChassisSpeeds/SetPoints", discreteSpeeds);
@@ -473,6 +496,10 @@ public class Drive implements Mechanism {
         .named("Drive.ResetOdometry");
   }
 
+  /**
+   * used for updating the poseEstimator in the drivetrain with the vision
+   * mesurments
+   */
   public void addVisionMeasurement(
       Pose2d visionRobotPoseMeters,
       double timestampSeconds,

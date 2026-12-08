@@ -80,7 +80,7 @@ public class TunerConstants {
 
         // CAN bus that the devices are located on;
         // All swerve devices must share the same CAN bus
-        public static final CANBus kCANBus = new CANBus("Canivore"); // TODO: correct name
+        public static final CANBus kCANBus = new CANBus("can0"); // TODO: correct name
 
         // Theoretical free speed (m/s) at 12 V applied output;
         // This needs to be tuned to your individual robot
@@ -98,7 +98,7 @@ public class TunerConstants {
         private static final boolean kInvertLeftSide = false;
         private static final boolean kInvertRightSide = true;
 
-        private static final int kPigeonId = 32;
+        private static final int kPigeonId = 0;
 
         // These are only used for simulation
         private static final MomentOfInertia kSteerInertia = KilogramSquareMeters.of(0.004);
