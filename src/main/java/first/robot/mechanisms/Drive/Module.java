@@ -74,7 +74,7 @@ public class Module {
    */
   public void runSetpoint(SwerveModuleVelocity state) {
     // Optimize velocity setpoint
-    SwerveModuleVelocity optimizedVelocity = state.optimize(getAngle()).cosineScale(inputs.turnPosition);
+    SwerveModuleVelocity optimizedVelocity = state.optimize(getAngle());//.cosineScale(inputs.turnPosition);
 
     // Apply setpoints
     io.setDriveVelocity(optimizedVelocity.velocity /* in meters per second */ / constants.WheelRadius);

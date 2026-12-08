@@ -6,10 +6,11 @@ package first.robot;
 
 import org.wpilib.opmode.OpMode;
 import org.wpilib.opmode.Teleop;
+import org.wpilib.opmode.Utility;
 
 import first.robot.mechanisms.Drive.DriveCommands;
 
-@Teleop
+@Utility
 public class ExampleTeleop1 implements OpMode {
   public ExampleTeleop1(Robot robot) {
     robot.drive.setDefaultCommand(DriveCommands.joystickDrive(robot.drive, robot.exampleController::getLeftX,
