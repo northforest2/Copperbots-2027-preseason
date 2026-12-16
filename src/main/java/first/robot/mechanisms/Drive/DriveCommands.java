@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;
 import org.wpilib.command3.Command;
+import org.wpilib.command3.button.CommandDualShock4Controller;
 import org.wpilib.driverstation.MatchState;
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.math.util.MathUtil;
@@ -41,6 +42,18 @@ public class DriveCommands {
     return new Pose2d(Translation2d.ZERO, linearDirection)
         .transformBy(new Transform2d(linearMagnitude, 0.0, Rotation2d.ZERO))
         .getTranslation();
+  }
+
+  /**
+   * 
+   * @param drive
+   * @param controler
+   * @return
+   */
+  public static Command myDrive(Drive drive, CommandDualShock4Controller driveController) {
+    return joystickDrive(drive, () -> (driveController.getLeftY()),
+        () -> (driveController.getLeftX()),
+        () -> (driveController.getRightX()));
   }
 
   /**

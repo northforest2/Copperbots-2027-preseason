@@ -13,8 +13,7 @@ import first.robot.mechanisms.Drive.DriveCommands;
 @Utility
 public class ExampleTeleop1 implements OpMode {
   public ExampleTeleop1(Robot robot) {
-    robot.drive.setDefaultCommand(DriveCommands.joystickDrive(robot.drive, robot.exampleController::getLeftX,
-        robot.exampleController::getLeftY, robot.exampleController::getRightX));
+    robot.drive.setDefaultCommand(DriveCommands.myDrive(robot.drive, robot.driveController));
   }
 
   @Override

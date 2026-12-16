@@ -189,6 +189,7 @@ public class Drive implements Mechanism {
     Scheduler.getDefault().addPeriodic(this::periodic);
   }
 
+  // MARK: Periodic
   public void periodic() {
     odometryLock.lock();
     gyroIO.updateInputs(gyroInputs);
@@ -199,6 +200,9 @@ public class Drive implements Mechanism {
                                                                                                                     // and
                                                                                                                     // why
                                                                                                                     // continues/periodicly?
+    for (var module : modules) {
+      module.periodic();
+    }
     odometryLock.unlock();
 
     if (RobotState.isDisabled()) {
@@ -235,6 +239,7 @@ public class Drive implements Mechanism {
     }
 
     gyroDisconnectedAlert.set(!gyroInputs.connected && Constants.currentMode != Mode.SIM);
+    return;
   }
 
   // MARK:- BLine & V3 Command Factories

@@ -20,13 +20,26 @@ import first.robot.constants.DriverConstants;
 import first.robot.mechanisms.Drive.Drive;
 
 public class Robot extends LoggedOpModeRobot {
-  public final Drive drive = Drive.getInstance();
+  public final Drive drive;
 
-  final CommandDualShock4Controller exampleController = new CommandDualShock4Controller(
+  final CommandDualShock4Controller driveController = new CommandDualShock4Controller(
       DriverConstants.DRIVER_CONTROLLER_PORT);
 
   public Robot() {
-    Logger.recordMetadata("ProjectName", "MyProject"); // Set a metadata value
+    // Logger.recordMetadata("ProjectName", "MyProject"); // Set a metadata value
+    Logger.recordMetadata("ProjectName", "BuildConstants.MAVEN_NAME");
+    Logger.recordMetadata("BuildDate", "BuildConstants.BUILD_DATE");
+    Logger.recordMetadata("GitSHA", "BuildConstants.GIT_SHA");
+    Logger.recordMetadata("GitDate", "BuildConstants.GIT_DATE");
+    Logger.recordMetadata("GitBranch", "BuildConstants.GIT_BRANCH");
+    Logger.recordMetadata(
+        "GitDirty",
+        switch (2) {
+          case 0 -> "All changes committed";
+          case 1 -> "Uncommitted changes";
+          case 2 -> "temporary workarond in robot.java";
+          default -> "Unknown";
+        });
 
     if (isReal()) {
       Logger.addDataReceiver(new WPILOGWriter()); // Log to a USB stick ("/U/logs")
@@ -40,6 +53,8 @@ public class Robot extends LoggedOpModeRobot {
 
     Logger.start(); // Start logging! No more data receivers, replay sources, or metadata values may
                     // be added.
+    Constants.FIELD_CONSTANTS.updateUtilsPositions();
+    drive = Drive.getInstance();
   }
 
   @Override
@@ -50,5 +65,6 @@ public class Robot extends LoggedOpModeRobot {
 
   public void mechanisimPereodics() {
     drive.periodic();
+    return;
   }
 }
