@@ -18,9 +18,11 @@ import org.wpilib.tunable.Tunable;
 
 import first.robot.constants.DriverConstants;
 import first.robot.mechanisms.Drive.Drive;
+import first.robot.mechanisms.vision.Vision;
 
 public class Robot extends LoggedOpModeRobot {
   public final Drive drive;
+  public final Vision vision;
 
   final CommandDualShock4Controller driveController = new CommandDualShock4Controller(
       DriverConstants.DRIVER_CONTROLLER_PORT);
@@ -55,6 +57,7 @@ public class Robot extends LoggedOpModeRobot {
                     // be added.
     Constants.FIELD_CONSTANTS.updateUtilsPositions();
     drive = Drive.getInstance();
+    vision = Vision.getInstance();
   }
 
   @Override
@@ -65,6 +68,7 @@ public class Robot extends LoggedOpModeRobot {
 
   public void mechanisimPereodics() {
     drive.periodic();
+    vision.periodic();
     return;
   }
 }

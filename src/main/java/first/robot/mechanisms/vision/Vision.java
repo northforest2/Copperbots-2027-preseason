@@ -32,7 +32,7 @@ public class Vision implements Mechanism {
   private final VisionConsumer consumer;
   private final VisionIO[] io;
   private final VisionIOInputsAutoLogged[] inputs;
-  private final Alert[] disconnectedAlerts;
+  // private final Alert[] disconnectedAlerts;
 
   @SuppressWarnings("static-access")
   public static Vision getInstance() {
@@ -72,12 +72,12 @@ public class Vision implements Mechanism {
       inputs[i] = new VisionIOInputsAutoLogged();
     }
 
-    // Initialize disconnected alerts
-    this.disconnectedAlerts = new Alert[io.length];
-    for (int i = 0; i < inputs.length; i++) {
-      disconnectedAlerts[i] = new Alert("Camera Disconnect",
-          "Vision camera " + Integer.toString(i) + " is disconnected.", Level.MEDIUM);
-    }
+    // // Initialize disconnected alerts
+    // this.disconnectedAlerts = new Alert[io.length];
+    // for (int i = 0; i < inputs.length; i++) {
+    //   disconnectedAlerts[i] = new Alert("Camera Disconnect",
+    //       "Vision camera " + Integer.toString(i) + " is disconnected.", Level.MEDIUM);
+    // }
   }
 
   /**
@@ -111,7 +111,7 @@ public class Vision implements Mechanism {
     // Loop over cameras
     for (int cameraIndex = 0; cameraIndex < io.length; cameraIndex++) {
       // Update disconnected alert
-      disconnectedAlerts[cameraIndex].set(!inputs[cameraIndex].connected);
+      // disconnectedAlerts[cameraIndex].set(!inputs[cameraIndex].connected);
 
       // Initialize logging values
       List<Pose3d> tagPoses = new LinkedList<>();

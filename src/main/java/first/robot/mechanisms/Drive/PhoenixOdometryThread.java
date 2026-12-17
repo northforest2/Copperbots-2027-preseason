@@ -131,7 +131,7 @@ public class PhoenixOdometryThread extends Thread {
         // Sample timestamp is current FPGA time minus average CAN latency
         // Default timestamps from Phoenix are NOT compatible with
         // FPGA timestamps, this solution is imperfect but close
-        double timestamp = RobotController.getTime() / 1e6; //TODO: proably changed for mili to nano seconds
+        double timestamp = RobotController.getTime() / 1e9; //TODO: proably changed for mili to nano seconds
         double totalLatency = 0.0;
         for (BaseStatusSignal signal : phoenixSignals) {
           totalLatency += signal.getTimestamp().getLatency();

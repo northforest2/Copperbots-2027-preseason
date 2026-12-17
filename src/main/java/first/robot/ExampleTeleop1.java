@@ -4,8 +4,8 @@
 
 package first.robot;
 
+import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.opmode.OpMode;
-import org.wpilib.opmode.Teleop;
 import org.wpilib.opmode.Utility;
 
 import first.robot.mechanisms.Drive.DriveCommands;
@@ -14,6 +14,7 @@ import first.robot.mechanisms.Drive.DriveCommands;
 public class ExampleTeleop1 implements OpMode {
   public ExampleTeleop1(Robot robot) {
     robot.drive.setDefaultCommand(DriveCommands.myDrive(robot.drive, robot.driveController));
+    robot.driveController.triangle().onTrue(robot.drive.deferredCommandToPose(new Pose2d(13.6, 2.75, null)));
   }
 
   @Override

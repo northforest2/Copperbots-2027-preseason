@@ -17,6 +17,7 @@ import org.wpilib.math.kinematics.SwerveDriveKinematics;
 import org.wpilib.math.kinematics.SwerveModulePosition;
 import org.wpilib.math.kinematics.SwerveModuleVelocity;
 import org.wpilib.math.linalg.Matrix;
+import org.wpilib.math.linalg.VecBuilder;
 import org.wpilib.math.numbers.N1;
 import org.wpilib.math.numbers.N3;
 // import org.wpilib.math.system.plant.DCMotor;
@@ -122,6 +123,7 @@ public class Drive implements Mechanism {
     };
   };
 
+  // MARK: getInstance
   public static Drive getInstance() {
     if (instance == null) {
       switch (Constants.currentMode) {
@@ -168,6 +170,7 @@ public class Drive implements Mechanism {
     return instance;
   }
 
+  // MARK: Drive()
   private Drive(
       GyroIO gyroIO,
       ModuleIO flModuleIO,
@@ -245,18 +248,19 @@ public class Drive implements Mechanism {
   // MARK:- BLine & V3 Command Factories
 
   private void buildBLine() {
-    try {
+    // TODO may need this try thing
+    // try {
       // Put the method or code causing the requireNonNull error here
-      pathBuilder = new FollowPath.Builder(DriveType.SWERVE, instance, this::getPose, this::resetOdometry,
+      pathBuilder = new FollowPath.Builder(DriveType.SWERVE, this, this::getPose, this::resetOdometry,
           this::getChassisSpeeds,
           this::runVelocity,
           new PIDController(BLine_Constants.tkP, BLine_Constants.tkI, BLine_Constants.tkD),
           new PIDController(BLine_Constants.rkP, BLine_Constants.rkI, BLine_Constants.rkD),
           new PIDController(BLine_Constants.CTkP, BLine_Constants.CTkI, BLine_Constants.CTkD)).withDefaultShouldFlip();
-    } catch (NullPointerException e) {
-      // Program ignores the error and keeps running
-      System.out.println("Skipping for now: object not ready yet.");
-    }
+    // } catch (NullPointerException e) {
+    //   // Program ignores the error and keeps running
+    //   System.out.println("Skipping for now: object not ready yet.");
+    // }
     // this,
     // this::getPose,
     // this::getChassisSpeeds,
