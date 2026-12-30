@@ -12,15 +12,13 @@ import org.littletonrobotics.junction.wpilog.WPILOGReader;
 import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.command3.button.CommandDualShock4Controller;
-import org.wpilib.command3.button.CommandGamepad;
-import org.wpilib.command3.button.CommandNiDsPS4Controller;
-import org.wpilib.tunable.Tunable;
+import org.wpilib.framework.OpModeRobot;
 
 import first.robot.constants.DriverConstants;
 import first.robot.mechanisms.Drive.Drive;
-import first.robot.mechanisms.vision.Vision;
+import first.robot.mechanisms.Vision.Vision;
 
-public class Robot extends LoggedOpModeRobot {
+public class Robot extends OpModeRobot {
   public final Drive drive;
   public final Vision vision;
 
@@ -47,7 +45,7 @@ public class Robot extends LoggedOpModeRobot {
       Logger.addDataReceiver(new WPILOGWriter()); // Log to a USB stick ("/U/logs")
       Logger.addDataReceiver(new NT4Publisher()); // Publish data to NetworkTables
     } else {
-      setUseTiming(false); // Run as fast as possible
+      // setUseTiming(false); // Run as fast as possible
       String logPath = LogFileUtil.findReplayLog(); // Pull the replay log from AdvantageScope (or prompt the user)
       Logger.setReplaySource(new WPILOGReader(logPath)); // Read replay log
       Logger.addDataReceiver(new WPILOGWriter(LogFileUtil.addPathSuffix(logPath, "_sim"))); // Save outputs to a new log

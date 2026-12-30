@@ -5,9 +5,7 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
-package first.robot.mechanisms.vision;
-
-import static first.robot.mechanisms.vision.VisionConstants.*;
+package first.robot.mechanisms.Vision;
 
 import org.wpilib.math.linalg.Matrix;
 import org.wpilib.math.linalg.VecBuilder;
@@ -16,13 +14,15 @@ import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.numbers.N1;
 import org.wpilib.math.numbers.N3;
-import org.wpilib.util.Alert;
-import org.wpilib.util.Alert.Level;
 import org.wpilib.command3.Mechanism;
 
 import first.robot.Constants;
 import first.robot.mechanisms.Drive.Drive;
-import first.robot.mechanisms.vision.VisionIO.PoseObservationType;
+import first.robot.mechanisms.Vision.VisionIO.PoseObservationType;
+import first.robot.mechanisms.vision.VisionIOInputsAutoLogged;
+
+import static first.robot.mechanisms.Vision.VisionConstants.*;
+
 import java.util.LinkedList;
 import java.util.List;
 import org.littletonrobotics.junction.Logger;
@@ -34,7 +34,6 @@ public class Vision implements Mechanism {
   private final VisionIOInputsAutoLogged[] inputs;
   // private final Alert[] disconnectedAlerts;
 
-  @SuppressWarnings("static-access")
   public static Vision getInstance() {
     if (instance == null) {
       switch (Constants.currentMode) {

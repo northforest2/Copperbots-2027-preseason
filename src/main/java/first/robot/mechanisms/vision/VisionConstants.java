@@ -5,7 +5,7 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
-package first.robot.mechanisms.vision;
+package first.robot.mechanisms.Vision;
 
 import static org.wpilib.units.Units.Degrees;
 import static org.wpilib.units.Units.Inches;

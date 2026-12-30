@@ -9,11 +9,7 @@ package first.robot.util;
 
 import org.wpilib.math.geometry.*;
 import org.wpilib.driverstation.MatchState;
-import org.wpilib.driverstation.RobotState;
 import org.wpilib.driverstation.Alliance;
-import org.wpilib.driverstation.MatchType;
-import org.wpilib.driverstation.DriverStationErrors;
-
 import static org.wpilib.units.Units.Meters;
 import static first.robot.Constants.FIELD_CONSTANTS;
 

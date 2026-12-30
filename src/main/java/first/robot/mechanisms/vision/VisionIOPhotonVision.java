@@ -5,13 +5,14 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
-package first.robot.mechanisms.vision;
-
-import static first.robot.mechanisms.vision.VisionConstants.*;
+package first.robot.mechanisms.Vision;
 
 import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Transform3d;
+
+import static first.robot.mechanisms.Vision.VisionConstants.*;
+
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;

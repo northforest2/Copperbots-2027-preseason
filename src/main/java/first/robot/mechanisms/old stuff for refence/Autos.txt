@@ -1,0 +1,178 @@
+package first.robot.mechanisms;
+
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.tunable.Selectable;
+// import org.wpilib.smartdashboard.SendableChooser;
+// import org.wpilib.smartdashboard.SmartDashboard;
+// import org.wpilib.wpilibj2.command.Command;
+// import org.wpilib.wpilibj2.command.Commands;
+// import org.wpilib.wpilibj2.command.ParallelCommandGroup;
+// import org.wpilib.wpilibj2.command.ParallelDeadlineGroup;
+// import org.wpilib.wpilibj2.command.SequentialCommandGroup;
+// import org.wpilib.wpilibj2.command.WaitCommand;
+import org.wpilib.command3.Command;
+// import first.robot.lib.BLine.Path.PathConstraints;
+// import first.robot.subsystems.LED;
+// import first.robot.subsystems.climb.Climb;
+// import first.robot.subsystems.climb.Climb.ClimbPosition;
+import first.robot.mechanisms.Drive.Drive;
+// import first.robot.subsystems.indexer.Indexer;
+// import first.robot.subsystems.intake.Intake;
+// import first.robot.subsystems.intake.Intake.IntakePosition;
+// import first.robot.subsystems.shooter.Shooter;
+// import first.robot.subsystems.turret.Turret;
+import first.robot.mechanisms.Vision.Vision;
+// import first.robot.util.driveUtils.BrutalClimbUtils;
+
+import static org.wpilib.units.Units.Seconds;
+
+import java.util.List;
+
+public final class Autos {
+        // private static final SendableChooser<Command> chooser = new
+        // SendableChooser<>();
+        private static final Selectable<Command> chooser = new Selectable<>();
+
+        // private static final Climb climb = Climb.getInstance();
+        private static final Drive drive = Drive.getInstance();
+        @SuppressWarnings("unused")
+        private static final Vision vision = Vision.getInstance();
+        // private static final Intake intake = Intake.getInstance();
+        // private static final Indexer indexer = Indexer.getInstance();
+        // private static final Shooter shooter = Shooter.getInstance();
+        // private static final Turret turret = Turret.getInstance();
+        // @SuppressWarnings("unused")
+        // private static final LED candle = LED.getInstance();
+
+        private Autos() {
+        }
+
+        public static Command getAuto() {
+                // Command turn = new SequentialCommandGroup(chooser.getSelected());
+                return chooser.getSelected();
+        }
+
+        public static void putChooser() {
+                chooser.addDefault("null", null);
+                makeAutos();
+                for (AutoDefinition autoDefinition : AUTOS) {
+                        chooser.add(autoDefinition.name(), autoDefinition.command());
+                }
+                // SmartDashboard.putData("AUTOS chooser", chooser);
+
+        }
+
+        // private static Command outNSweepFirst() {
+        // return new SequentialCommandGroup(
+        // new ParallelDeadlineGroup(drive.defer(() ->
+        // drive.autoPathFromString("b1-1")),
+        // new SequentialCommandGroup(new WaitCommand(1),
+        // new Intake_PID(intake, IntakePosition.OUT,
+        // OPERATOR_CONSTANTS.ROLLER_SPEED))),
+        // // drive.autoPathFromString("b1-2"),
+        // drive.defer(() -> drive.commandFromPath(drive.changeConstrains(
+        // drive.autoMirrorPath(drive.pathFromString("b1-2")),
+        // new PathConstraints().setMaxVelocityMetersPerSec(0.75))))
+        // .withTimeout(4),
+        // new Intake_Spin(intake, 0, false),
+        // drive.defer(() -> drive.autoPathFromString("b1-3")));
+        // }
+
+        // private static Command outAndSweepBumpNum2() {
+        // return new ParallelDeadlineGroup(drive.defer(() ->
+        // drive.autoPathFromString("b1-4")),
+        // new Intake_PID(intake, IntakePosition.OUT, OPERATOR_CONSTANTS.ROLLER_SPEED));
+        // }
+
+        // @SuppressWarnings("unused")
+        // private static Command toUpperClimb() {
+        // return new SequentialCommandGroup(
+        // drive.commandFromPath(drive.pathFromPose(FIELD_CONSTANTS.TEST_POSE2D)),
+        // new ParallelCommandGroup(
+        // drive.commandFromPath(BrutalClimbUtils.getPreClimbTarget(drive)),
+        // new Climb_Move(climb, ClimbPosition.UP)),
+        // drive.commandFromPath(BrutalClimbUtils.getFinalClimbTarget(drive)),
+        // new Climb_Move(climb, ClimbPosition.CLIMBED));
+        // }
+
+        private static void makeAutos() {
+                AUTOS = List.of(
+                        // auto("pathplaner path 1", drive.pathplanerCommand())
+                        auto("BLine path 1", drive.commandFromPath(drive.pathFromString("Path 1"))),
+                        auto("BLine to a point", drive.commandFromPath(drive.pathFromPose(new Pose2d(3, 3, Rotation2d.ZERO))))
+                                // auto("8ball then out",
+                                //                 new SequentialCommandGroup(
+                                //                                 Shooter_AutoShoot_Sequence
+                                //                                                 .getWRumble(shooter, turret, indexer,
+                                //                                                                 intake)
+                                //                                                 .withDeadline(new WaitCommand(2)),
+                                //                                 outNSweepFirst())),
+                                // auto("out", new SequentialCommandGroup(
+                                //                 outNSweepFirst(),
+                                //                 Shooter_AutoShoot_Sequence.getWRumble(shooter, turret,
+                                //                                 indexer, intake))),
+                                // auto("out then out again",
+                                //                 new SequentialCommandGroup(
+                                //                                 outNSweepFirst(),
+                                //                                 Shooter_AutoShoot_Sequence.getWRumble(shooter, turret,
+                                //                                                 indexer, intake).withTimeout(9),
+                                //                                 outNSweepFirst(),
+                                //                                 Shooter_AutoShoot_Sequence.getWRumble(shooter, turret,
+                                //                                                 indexer, intake))),
+                                // auto("out then back on bump",
+                                //                 new SequentialCommandGroup(
+                                //                                 outNSweepFirst(),
+                                //                                 Shooter_AutoShoot_Sequence.getWRumble(shooter, turret,
+                                //                                                 indexer, intake).withTimeout(9),
+                                //                                 outAndSweepBumpNum2(),
+                                //                                 Shooter_AutoShoot_Sequence.getWRumble(shooter, turret,
+                                //                                                 indexer, intake))),
+                                // auto("middle, back-shoot-depo-shoot-autoclimb", new SequentialCommandGroup(
+                                //                 drive.commandFromPath(drive.pathFromString("m1-1")),
+                                //                 Shooter_AutoShoot_Sequence.get(shooter, turret, indexer)
+                                //                                 .withTimeout(4)),
+                                //                 new ParallelDeadlineGroup(
+                                //                                 drive.commandFromPath(drive.pathFromString("m1-2")),
+                                //                                 new Intake_PID(intake, IntakePosition.OUT,
+                                //                                                 OPERATOR_CONSTANTS.ROLLER_SPEED)),
+                                //                 drive.commandFromPath(drive.pathFromString("m1-3")),
+                                //                 new ParallelCommandGroup(
+                                //                                 drive.commandFromPath(drive.pathFromString("m1-4")),
+                                //                                 Shooter_AutoShoot_Sequence
+                                //                                                 .getWRumble(shooter, turret, indexer,
+                                //                                                                 intake)
+                                //                                                 .withTimeout(5.5),
+                                //                                 new Climb_Move(climb, ClimbPosition.UP)),
+                                //                 drive.commandFromPath(BrutalClimbUtils.getFinalClimbTarget(drive)),
+                                //                 new Climb_Move(climb, ClimbPosition.CLIMBED)),
+                                // auto("drive forwards",
+                                //                 new SequentialCommandGroup(
+                                //                                 drive.cRunVelocity(new ChassisSpeeds(1, 0, 0))
+                                //                                                 .withTimeout(Seconds.of(1)),
+                                //                                 new Intake_PID(intake, IntakePosition.OUT, 0)))
+
+                );
+        }
+
+        private static List<AutoDefinition> AUTOS = null;
+
+        private static AutoDefinition auto(String name, Command... commands) {
+                Command auto = Command.sequence(commands).named(name);
+                // auto.setName(name);
+                return new AutoDefinition(name, auto);
+        }
+
+        // private static AutoDefinition auto(String name, SequentialGroup group) {
+        //         // SequentialCommandGroup auto = new SequentialCommandGroup(commands);
+        //         return new AutoDefinition(name, group);
+        // }
+
+        public static Command waitSeconds(double seconds) {
+                return Command.waitFor(Seconds.of(seconds)).named("Wait command for: " + seconds);
+        }
+
+        private record AutoDefinition(String name, Command command) {
+        }
+
+}

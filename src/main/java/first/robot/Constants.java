@@ -20,6 +20,8 @@ import org.wpilib.math.util.Units;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.Distance;
 import org.wpilib.framework.RobotBase;
+import org.wpilib.hardware.bus.CANPort;
+
 import first.robot.util.AllianceFlipUtil;
 
 /**
@@ -120,7 +122,7 @@ public final class Constants {
 
     // MARK: IDs
     public static class CANIds {
-        public static final CANBus Canivore = new CANBus("Subsystems");
+        public static final CANBus Canivore = new CANBus(CANPort.CAN_S0);
         // shooter motors
         public static final int SHOOTER_MOTOR_1 = 21;
         public static final int SHOOTER_MOTOR_2 = 22;
