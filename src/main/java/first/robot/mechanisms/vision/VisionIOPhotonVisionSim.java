@@ -5,12 +5,13 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
-package first.robot.mechanisms.vision;
-
-import static first.robot.mechanisms.vision.VisionConstants.aprilTagLayout;
+package first.robot.mechanisms.Vision;
 
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Transform3d;
+
+import static first.robot.mechanisms.Vision.VisionConstants.aprilTagLayout;
+
 import java.util.function.Supplier;
 import org.photonvision.simulation.PhotonCameraSim;
 import org.photonvision.simulation.SimCameraProperties;

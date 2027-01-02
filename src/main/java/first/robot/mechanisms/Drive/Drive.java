@@ -17,7 +17,6 @@ import org.wpilib.math.kinematics.SwerveDriveKinematics;
 import org.wpilib.math.kinematics.SwerveModulePosition;
 import org.wpilib.math.kinematics.SwerveModuleVelocity;
 import org.wpilib.math.linalg.Matrix;
-import org.wpilib.math.linalg.VecBuilder;
 import org.wpilib.math.numbers.N1;
 import org.wpilib.math.numbers.N3;
 // import org.wpilib.math.system.plant.DCMotor;
@@ -29,27 +28,18 @@ import org.wpilib.command3.Mechanism;
 import org.wpilib.command3.Scheduler;
 
 import first.robot.Constants;
-// import first.robot.RobotContainer;
 import first.robot.Constants.FIELD_CONSTANTS;
 import first.robot.Constants.Mode;
-import first.robot.mechanisms.Drive.TunerConstants;
 import bline.commands.FollowPath;
 import bline.following.DriveType;
 import bline.path.Path;
 import bline.path.Path.PathConstraints;
 import first.robot.util.AllianceFlipUtil;
-// import first.robot.util.GeneralUtils;
-// import first.robot.util.driveUtils.MathedClimbUtils;
 
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 
-// import org.ironmaple.simulation.SimulatedArena;
-// import org.ironmaple.simulation.drivesims.COTS;
-// import org.ironmaple.simulation.drivesims.SwerveDriveSimulation;
-// import org.ironmaple.simulation.drivesims.configs.DriveTrainSimulationConfig;
-// import org.ironmaple.simulation.drivesims.configs.SwerveModuleSimulationConfig;
 import org.littletonrobotics.junction.AutoLogOutput;
 import org.littletonrobotics.junction.Logger;
 
@@ -65,38 +55,11 @@ public class Drive implements Mechanism {
           Math.hypot(TunerConstants.BackLeft.LocationX, TunerConstants.BackLeft.LocationY),
           Math.hypot(TunerConstants.BackRight.LocationX, TunerConstants.BackRight.LocationY)));
 
-  // private static final double ROBOT_MASS_KG =
-  // Constants.ROBOT_PROPERTIES.getROBOT_CONFIG().massKG;
-  // private static final double WHEEL_COF =
-  // Constants.ROBOT_PROPERTIES.getROBOT_CONFIG().moduleConfig.wheelCOF;
-  // @SuppressWarnings("unused")
-  // private static final RobotConfig PP_CONFIG =
-  // Constants.ROBOT_PROPERTIES.getROBOT_CONFIG();
-
-  // public static SwerveDriveSimulation driveSimulation = null;
-  // private final Field2d field = new Field2d();
-  // private static DriveTrainSimulationConfig mapleSimConfig = null;
-
-  // public static DriveTrainSimulationConfig getMapleSimConfig() {
-  // if (mapleSimConfig != null) {
-  // return mapleSimConfig;
-  // }
-
-  // return mapleSimConfig = DriveTrainSimulationConfig.Default()
-  // .withRobotMass(Kilograms.of(ROBOT_MASS_KG))
-  // .withCustomModuleTranslations(getModuleTranslations())
-  // .withGyro(COTS.ofPigeon2())
-  // .withSwerveModule(new SwerveModuleSimulationConfig(
-  // DCMotor.getKrakenX60(1),
-  // DCMotor.getFalcon500(1),
-  // TunerConstants.FrontLeft.DriveMotorGearRatio,
-  // TunerConstants.FrontLeft.SteerMotorGearRatio,
-  // Volts.of(TunerConstants.FrontLeft.DriveFrictionVoltage),
-  // Volts.of(TunerConstants.FrontLeft.SteerFrictionVoltage),
-  // Inches.of(2),
-  // KilogramSquareMeters.of(0.05),
-  // WHEEL_COF));
-  // }
+  // MARK: pathplaner setup
+  private static final double ROBOT_MASS_KG = Constants.ROBOT_PROPERTIES.getROBOT_CONFIG().massKG;
+  private static final double WHEEL_COF = Constants.ROBOT_PROPERTIES.getROBOT_CONFIG().moduleConfig.wheelCOF;
+  @SuppressWarnings("unused")
+  private static final RobotConfig PP_CONFIG = Constants.ROBOT_PROPERTIES.getROBOT_CONFIG();
 
   static final Lock odometryLock = new ReentrantLock();
   private final GyroIO gyroIO;
@@ -197,12 +160,8 @@ public class Drive implements Mechanism {
     odometryLock.lock();
     gyroIO.updateInputs(gyroInputs);
     Logger.recordOutput("auto flip",
-        AllianceFlipUtil.applyY(getPose().getY()) > AllianceFlipUtil.applyY(FIELD_CONSTANTS.CENTER_OF_HUB.getY())); // TODO
-                                                                                                                    // what
-                                                                                                                    // for
-                                                                                                                    // and
-                                                                                                                    // why
-                                                                                                                    // continues/periodicly?
+        AllianceFlipUtil.applyY(getPose().getY()) > AllianceFlipUtil.applyY(FIELD_CONSTANTS.CENTER_OF_HUB.getY()));
+    // TODO what is this for and why do we run it periodically?
     for (var module : modules) {
       module.periodic();
     }
@@ -250,16 +209,16 @@ public class Drive implements Mechanism {
   private void buildBLine() {
     // TODO may need this try thing
     // try {
-      // Put the method or code causing the requireNonNull error here
-      pathBuilder = new FollowPath.Builder(DriveType.SWERVE, this, this::getPose, this::resetOdometry,
-          this::getChassisSpeeds,
-          this::runVelocity,
-          new PIDController(BLine_Constants.tkP, BLine_Constants.tkI, BLine_Constants.tkD),
-          new PIDController(BLine_Constants.rkP, BLine_Constants.rkI, BLine_Constants.rkD),
-          new PIDController(BLine_Constants.CTkP, BLine_Constants.CTkI, BLine_Constants.CTkD)).withDefaultShouldFlip();
+    // Put the method or code causing the requireNonNull error here
+    pathBuilder = new FollowPath.Builder(DriveType.SWERVE, this, this::getPose, this::resetOdometry,
+        this::getChassisSpeeds,
+        this::runVelocity,
+        new PIDController(BLine_Constants.tkP, BLine_Constants.tkI, BLine_Constants.tkD),
+        new PIDController(BLine_Constants.rkP, BLine_Constants.rkI, BLine_Constants.rkD),
+        new PIDController(BLine_Constants.CTkP, BLine_Constants.CTkI, BLine_Constants.CTkD)).withDefaultShouldFlip();
     // } catch (NullPointerException e) {
-    //   // Program ignores the error and keeps running
-    //   System.out.println("Skipping for now: object not ready yet.");
+    // // Program ignores the error and keeps running
+    // System.out.println("Skipping for now: object not ready yet.");
     // }
     // this,
     // this::getPose,
@@ -338,8 +297,8 @@ public class Drive implements Mechanism {
     Path path = new Path(new Path.Waypoint(pose));
     path.setPathConstraints(
         new PathConstraints()
-            .setEndRotationToleranceDeg(BLine_Constants.highTolerenceRot)
-            .setEndTranslationToleranceMeters(BLine_Constants.highTolerenceTranlation));
+            .setEndRotationToleranceDeg(BLine_Constants.highToleranceRot)
+            .setEndTranslationToleranceMeters(BLine_Constants.highToleranceTranslation));
     return path;
   }
 
@@ -507,7 +466,7 @@ public class Drive implements Mechanism {
 
   /**
    * used for updating the poseEstimator in the drivetrain with the vision
-   * mesurments
+   * measurements
    */
   public void addVisionMeasurement(
       Pose2d visionRobotPoseMeters,

@@ -13,10 +13,7 @@
 
 package first.robot.util.driveUtils;
 
-import static org.wpilib.units.Units.Seconds;
-
 import com.ctre.phoenix6.StatusCode;
-import org.wpilib.system.Timer;
 import java.util.function.Supplier;
 // import org.ironmaple.simulation.SimulatedArena;
 

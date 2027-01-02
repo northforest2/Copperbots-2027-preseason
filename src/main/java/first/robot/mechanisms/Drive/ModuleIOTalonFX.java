@@ -34,7 +34,6 @@ import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.Current;
 import org.wpilib.units.measure.Voltage;
-import first.robot.mechanisms.Drive.TunerConstants;
 import java.util.Queue;
 
 /**
